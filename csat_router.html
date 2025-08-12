@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSAT Router – Én-fil (offline)</title>
+<style>
+  :root {
+    --bg: #0b0c0f;
+    --card: #12141a;
+    --text: #f2f4f8;
+    --muted: #a8b0bf;
+    --brand: #4f8cff;
+    --ok: #2ecc71;
+    --warn: #f39c12;
+    --bad: #e74c3c;
+    --border: #20242e;
+    --chip: #1a1e27;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f7f9fc;
+      --card: #ffffff;
+      --text: #0b0c0f;
+      --muted: #4b5565;
+      --brand: #2b6cff;
+      --ok: #2e7d32;
+      --warn: #b76e00;
+      --bad: #c62828;
+      --border: #e6eaf2;
+      --chip: #eef2f9;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 18px;
+    background: linear-gradient(180deg, rgba(0,0,0,.25), transparent), var(--card);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+  header .right { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .container { max-width: 1200px; margin: 24px auto; padding: 0 16px; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 1000px) {
+    .grid-2 { grid-template-columns: 1fr 1fr; }
+    .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 2px 16px rgba(0,0,0,.08);
+  }
+  .card h2 { margin: 0 0 10px 0; font-size: 16px; }
+  .muted { color: var(--muted); }
+  .hidden { display: none !important; }
+  input[type="file"], select, input[type="text"], input[type="number"] {
+    width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text);
+  }
+  input[type="checkbox"] { transform: scale(1.1); }
+  button {
+    appearance: none; border: none; background: var(--brand); color: white;
+    padding: 10px 14px; border-radius: 10px; cursor: pointer; font-weight: 600;
+  }
+  button.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  button.warning { background: var(--warn); }
+  button:disabled { opacity: .6; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; background: var(--chip); border: 1px solid var(--border); border-radius: 999px; padding: 6px 10px; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .kpi { background: var(--chip); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .kpi h3 { margin: 0; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  .kpi .val { margin-top: 4px; font-size: 24px; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  tr:hover td { background: rgba(127,127,127,.08); }
+  .bar {
+    height: 8px; border-radius: 999px; background: linear-gradient(90deg, var(--brand), #8ad);
+  }
+  .bar-wrap { width: 100%; background: rgba(127,127,127,.2); border-radius: 999px; overflow: hidden; }
+  .tag { display: inline-block; font-size: 12px; background: var(--chip); border: 1px solid var(--border); padding: 2px 8px; border-radius: 999px; margin-right: 6px; }
+  details summary { cursor: pointer; }
+  .notice { padding: 10px 12px; border: 1px dashed var(--border); border-radius: 10px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>CSAT Router (offline)</h1>
+    <div class="right">
+      <span class="muted">Alt kjører lokalt – ingen data sendes ut</span>
+      <button id="btn-reset" class="secondary" title="Nullstill appen">Nullstill</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="grid grid-2">
+      <section class="card" id="upload">
+        <h2>1) Last opp CSV</h2>
+        <div class="row">
+          <div style="flex:2 1 320px">
+            <label class="muted">CSV med CSAT (påkrevd)</label>
+            <input type="file" id="file-data" accept=".csv">
+          </div>
+          <div style="flex:1 1 200px">
+            <label class="muted">Skilletegn</label>
+            <select id="delimiter">
+              <option>Auto</option>
+              <option>,</option>
+              <option>;</option>
+              <option>Tab</option>
+              <option>|</option>
+            </select>
+          </div>
+          <div style="flex:1 1 220px">
+            <label class="muted">CSAT-skala</label>
+            <select id="scale">
+              <option value="5" selected>1–5</option>
+              <option value="7">1–7</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div style="flex:2 1 320px">
+            <label class="muted">mapping.csv (valgfritt – kolonner: agent, team)</label>
+            <input type="file" id="file-mapping" accept=".csv">
+          </div>
+          <div class="row" style="align-items:center; gap:8px">
+            <button id="btn-demo" class="secondary" title="Fyll inn demodata">Bruk demodata</button>
+            <button id="btn-start" disabled>Les inn data</button>
+          </div>
+        </div>
+        <p class="muted" style="margin-top:8px">Minimumskolonner i data: <code>score</code> og <code>agent/kundebehandler</code>. Valgfritt: <code>date</code>, <code>comment</code>.</p>
+      </section>
+
+      <section class="card" id="columns" style="display:none">
+        <h2>2) Velg kolonner</h2>
+        <div id="col-selects" class="grid grid-2"></div>
+        <div class="row" style="margin-top:10px">
+          <button id="btn-apply-cols">Fortsett</button>
+          <span class="muted">Vi har gjettet felter, men du kan endre.</span>
+        </div>
+      </section>
+
+      <section class="card" id="routing" style="display:none">
+        <h2>3) Ruting: agent → team</h2>
+        <div class="row">
+          <div style="flex: 1 1 260px">
+            <label class="muted">Regler</label>
+            <div class="row">
+              <input id="rule-pattern" type="text" placeholder="Mønster, f.eks. @tripletex.no eller 'Ola'">
+              <input id="rule-team" type="text" placeholder="Team, f.eks. Support Norge">
+            </div>
+            <div class="row" style="margin-top:8px">
+              <button id="btn-add-rule" class="secondary">Legg til regel</button>
+              <button id="btn-apply-rules">Bruk regler</button>
+              <label class="chip"><input id="rule-override" type="checkbox" style="margin-right:6px"> Overskriv eksisterende</label>
+            </div>
+            <div id="rules-list" style="margin-top:10px"></div>
+            <div class="row" style="margin-top:8px">
+              <button id="btn-save-rules" class="secondary">Lagre regler lokalt</button>
+              <button id="btn-clear-rules" class="secondary">Tøm regler</button>
+            </div>
+          </div>
+          <div style="flex: 2 1 480px">
+            <label class="muted">Agent → team (redigerbar tabell)</label>
+            <div class="notice" id="unmapped-note">—</div>
+            <div style="max-height: 320px; overflow: auto; border:1px solid var(--border); border-radius: 12px; margin-top:8px;">
+              <table id="map-table">
+                <thead><tr><th style="width:50%">Agent</th><th>Team</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <button id="btn-save-mapping" class="secondary">Lagre mapping lokalt</button>
+              <button id="btn-download-mapping">Last ned mapping.csv</button>
+              <button id="btn-clear-mapping" class="secondary">Tøm mapping</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="reports" style="display:none">
+        <h2>4) Rapporter</h2>
+        <div class="row">
+          <div class="chip"><strong id="total-rows">0</strong><span class="muted"> svar</span></div>
+          <div class="chip"><strong id="valid-rows">0</strong><span class="muted"> gyldige</span></div>
+          <div class="chip"><strong id="invalid-rows">0</strong><span class="muted"> ugyldige</span></div>
+        </div>
+        <div class="kpis" style="margin:10px 0 14px 0">
+          <div class="kpi"><h3>Top‑2‑Box</h3><div class="val" id="kpi-t2b">–</div></div>
+          <div class="kpi"><h3>Snittscore</h3><div class="val" id="kpi-avg">–</div></div>
+          <div class="kpi"><h3>Antall</h3><div class="val" id="kpi-n">–</div></div>
+        </div>
+
+        <details open>
+          <summary><strong>Filtre</strong></summary>
+          <div class="row" style="margin:8px 0">
+            <div style="flex:1 1 200px">
+              <label class="muted">Min. antall svar per gruppe</label>
+              <input type="number" id="min-n" value="0" min="0" step="1">
+            </div>
+            <div style="flex:3 1 500px">
+              <label class="muted">Filtrer team</label>
+              <div id="team-filters" class="row"></div>
+            </div>
+          </div>
+        </details>
+
+        <div class="grid grid-2" style="margin-top:10px">
+          <div>
+            <h3>Per team</h3>
+            <div style="max-height: 340px; overflow:auto; border:1px solid var(--border); border-radius:12px;">
+              <table id="tbl-team">
+                <thead><tr><th>Team</th><th>Antall</th><th>Snitt</th><th>Top‑2‑Box %</th><th style="width:38%">Visual</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <button id="btn-dl-team" class="secondary">Last ned per_team.csv</button>
+            </div>
+          </div>
+          <div>
+            <h3>Per agent</h3>
+            <div class="row">
+              <label class="muted">Topp N</label>
+              <input type="number" id="top-n" value="30" min="5" max="200" step="5" style="max-width:120px">
+            </div>
+            <div style="max-height: 340px; overflow:auto; border:1px solid var(--border); border-radius:12px;">
+              <table id="tbl-agent">
+                <thead><tr><th>Agent</th><th>Team</th><th>Antall</th><th>Snitt</th><th>Top‑2‑Box %</th><th style="width:38%">Visual</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <button id="btn-dl-agent" class="secondary">Last ned per_agent.csv</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:12px">
+          <button id="btn-dl-enriched">Last ned beriket datasett (CSV)</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // ---------- Utilities ----------
+  const $ = (sel, el=document) => el.querySelector(sel);
+  const $$ = (sel, el=document) => Array.from(el.querySelectorAll(sel));
+  const by = (k) => (a,b) => a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0;
+  const fmtPct = (x) => Number.isFinite(x) ? (x.toFixed(1) + '%') : '–';
+  const fmtNum = (x, d=2) => Number.isFinite(x) ? x.toFixed(d) : '–';
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const uniq = (arr) => Array.from(new Set(arr));
+  const download = (filename, text) => {
+    const blob = new Blob([text], {type: 'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 0);
+  };
+
+  // ---------- CSV parsing (single-file, offline) ----------
+  function detectDelimiter(text) {
+    const lines = text.split(/\r?\n/).slice(0, 5);
+    const cands = [{k:',', n:0}, {k:';', n:0}, {k:'\t', n:0}, {k:'|', n:0}];
+    for (const ln of lines) {
+      for (const c of cands) {
+        const m = ln.split('\"').map((s, i) => i % 2 === 0 ? s : '').join(''); // ignore inside quotes
+        const count = (m.match(new RegExp('\\' + c.k, 'g')) || []).length;
+        c.n += count;
+      }
+    }
+    cands.sort((a,b) => b.n - a.n);
+    return cands[0].n > 0 ? cands[0].k : ',';
+  }
+
+  function parseCSV(text, delimiter) {
+    const delim = delimiter === 'Auto' ? detectDelimiter(text) : (delimiter === 'Tab' ? '\\t' : delimiter);
+    const d = delim === '\\t' ? '\t' : delim;
+    const out = [];
+    let cur = [''];
+    let row = [];
+    let inQuotes = false;
+    let i = 0;
+    const pushCell = () => { row.push(cur.join('')); cur = ['']; };
+    const pushRow  = () => { out.push(row); row = []; };
+    while (i < text.length) {
+      const ch = text[i];
+      if (ch === '\"') {
+        if (inQuotes && text[i+1] === '\"') { cur.push('\"'); i += 2; continue; }
+        inQuotes = !inQuotes; i++; continue;
+      }
+      if (!inQuotes && ch === d) { pushCell(); i++; continue; }
+      if (!inQuotes && (ch === '\n' || ch === '\r')) {
+        // handle CRLF and LF
+        pushCell(); pushRow();
+        if (ch === '\r' && text[i+1] === '\n') i++;
+        i++; continue;
+      }
+      cur.push(ch); i++;
+    }
+    // last cell/row
+    pushCell();
+    if (row.length > 1 || row[0] !== '') pushRow();
+
+    // headers
+    let headers = out.shift() || [];
+    headers = headers.map(h => (h || '').trim());
+    // remove empty trailing rows
+    const clean = out.filter(r => r.some(cell => (cell || '').trim() !== ''));
+    const rows = clean.map(cells => {
+      const obj = {};
+      for (let j = 0; j < headers.length; j++) obj[headers[j] || ('col_' + j)] = (cells[j] ?? '').trim();
+      return obj;
+    });
+    return { headers, rows, delimiter: d };
+  }
+
+  function toNumber(x) {
+    if (x === null || x === undefined) return NaN;
+    if (typeof x === 'number') return x;
+    const s = String(x).trim();
+    if (s === '') return NaN;
+    const s2 = s.replace(',', '.'); // support "4,0"
+    const n = parseFloat(s2);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  function toDateAny(x) {
+    if (!x) return null;
+    const s = String(x).trim();
+    if (!s) return null;
+    // Try ISO, dd.mm.yyyy, dd/mm/yyyy, mm/dd/yyyy
+    const tryParse = Date.parse(s);
+    if (!Number.isNaN(tryParse)) return new Date(tryParse);
+    const m = s.match(/^(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{2,4})$/);
+    if (m) {
+      const d = parseInt(m[1],10), mo = parseInt(m[2],10)-1, y = parseInt(m[3].length===2 ? ('20'+m[3]) : m[3],10);
+      const dt = new Date(y, mo, d);
+      return dt;
+    }
+    return null;
+  }
+
+  // ---------- App state ----------
+  const state = {
+    rawText: '',
+    parsed: null,
+    dataset: [], // normalized rows
+    headers: [],
+    cols: { score: null, agent: null, date: null, comment: null },
+    mapping: {}, // agent -> team
+    rules: [],   // {pattern, team}
+    scale: 5,
+    teamFilter: [],
+    minN: 0,
+  };
+
+  // Load saved rules/mapping
+  try {
+    state.mapping = JSON.parse(localStorage.getItem('csat_router_mapping') || '{}');
+    state.rules = JSON.parse(localStorage.getItem('csat_router_rules') || '[]');
+  } catch {}
+
+  // ---------- DOM refs ----------
+  const fileData = $('#file-data');
+  const fileMap  = $('#file-mapping');
+  const delimiterSel = $('#delimiter');
+  const scaleSel = $('#scale');
+  const btnStart = $('#btn-start');
+  const btnDemo = $('#btn-demo');
+  const sectionColumns = $('#columns');
+  const sectionRouting = $('#routing');
+  const sectionReports = $('#reports');
+  const colSelects = $('#col-selects');
+  const btnApplyCols = $('#btn-apply-cols');
+  const rulePattern = $('#rule-pattern');
+  const ruleTeam = $('#rule-team');
+  const ruleOverride = $('#rule-override');
+  const btnAddRule = $('#btn-add-rule');
+  const btnApplyRules = $('#btn-apply-rules');
+  const rulesList = $('#rules-list');
+  const mapTableBody = $('#map-table tbody');
+  const unmappedNote = $('#unmapped-note');
+  const btnSaveMapping = $('#btn-save-mapping');
+  const btnDownloadMapping = $('#btn-download-mapping');
+  const btnClearMapping = $('#btn-clear-mapping');
+  const btnSaveRules = $('#btn-save-rules');
+  const btnClearRules = $('#btn-clear-rules');
+  const btnReset = $('#btn-reset');
+  const kpiT2B = $('#kpi-t2b');
+  const kpiAvg = $('#kpi-avg');
+  const kpiN   = $('#kpi-n');
+  const totalRows = $('#total-rows');
+  const validRows = $('#valid-rows');
+  const invalidRows = $('#invalid-rows');
+  const teamFilters = $('#team-filters');
+  const minNInput = $('#min-n');
+  const tblTeam = $('#tbl-team tbody');
+  const tblAgent = $('#tbl-agent tbody');
+  const btnDlTeam = $('#btn-dl-team');
+  const btnDlAgent = $('#btn-dl-agent');
+  const btnDlEnriched = $('#btn-dl-enriched');
+  const topNInput = $('#top-n');
+
+  // ---------- Event wiring ----------
+  fileData.addEventListener('change', () => { btnStart.disabled = !fileData.files.length; });
+  btnDemo.addEventListener('click', () => {
+    const demo = `score,agent,date,comment
+5,Ola Nordmann,2025-06-01,Strålende hjelp!
+4,Kari Nordmann,2025-06-02,Raskt og effektivt
+3,Ola Nordmann,2025-06-05,Kunne vært raskere
+5,Per Persen,2025-06-03,Meget bra
+2,Kari Nordmann,2025-06-07,Lang ventetid
+4,Anne Agent,2025-06-08,Hyggelig samtale
+5,Anne Agent,2025-06-09,Perfekt!
+4,Per Persen,2025-06-10,Bra støtte
+1,Gjestebruker,2025-06-11,Lite fornøyd
+5,Per Persen,2025-06-12,Utmerket
+`;
+    state.rawText = demo;
+    afterDataLoaded();
+  });
+
+  btnStart.addEventListener('click', async () => {
+    if (!fileData.files.length) return;
+    const text = await fileData.files[0].text();
+    state.rawText = text;
+    afterDataLoaded();
+  });
+
+  async function afterDataLoaded() {
+    const delim = delimiterSel.value;
+    state.parsed = parseCSV(state.rawText, delim);
+    state.headers = state.parsed.headers;
+    // If mapping file selected, parse it too
+    if (fileMap.files && fileMap.files.length) {
+      const mapText = await fileMap.files[0].text();
+      const parsedMap = parseCSV(mapText, 'Auto');
+      state.mapping = {};
+      const cols = parsedMap.headers.map(h=>h.toLowerCase());
+      const idxAgent = cols.indexOf('agent');
+      const idxTeam  = cols.indexOf('team');
+      for (const r of parsedMap.rows) {
+        const a = idxAgent >= 0 ? r[parsedMap.headers[idxAgent]] : null;
+        const t = idxTeam >= 0 ? r[parsedMap.headers[idxTeam]] : null;
+        if (a) state.mapping[String(a).trim()] = t ? String(t).trim() : '';
+      }
+    }
+    suggestColumns();
+    sectionColumns.style.display = '';
+    sectionRouting.style.display = 'none';
+    sectionReports.style.display = 'none';
+  }
+
+  function suggestColumns() {
+    const H = state.headers;
+    const lower = H.map(h => (h || '').toLowerCase());
+    const pick = (cand) => {
+      for (let i=0;i<lower.length;i++) if (cand.includes(lower[i])) return H[i];
+      for (let i=0;i<lower.length;i++) for (const c of cand) if (lower[i].includes(c)) return H[i];
+      return H[0] || null;
+    };
+    state.cols.score   = pick(['score','csat','rating','poeng','skår']);
+    state.cols.agent   = pick(['agent','kundebehandler','ansatt','medarbeider','handler','assignee','owner']);
+    state.cols.date    = H.find(h => ['date','dato','created_at','tid','timestamp','time'].includes((h||'').toLowerCase())) || null;
+    state.cols.comment = H.find(h => ['comment','tilbakemelding','feedback','text','notes','kommentar'].includes((h||'').toLowerCase())) || null;
+    // Render selects
+    colSelects.innerHTML = '';
+    colSelects.appendChild(makeSelect('Score', 'score', H, state.cols.score));
+    colSelects.appendChild(makeSelect('Agent/kundebehandler', 'agent', H, state.cols.agent));
+    colSelects.appendChild(makeSelect('Dato (valgfritt)', 'date', ['(Ingen)'].concat(H), state.cols.date || '(Ingen)'));
+    colSelects.appendChild(makeSelect('Kommentar (valgfritt)', 'comment', ['(Ingen)'].concat(H), state.cols.comment || '(Ingen)'));
+  }
+
+  function makeSelect(label, key, options, value) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<label class="muted">${label}</label>`;
+    const sel = document.createElement('select');
+    for (const o of options) {
+      const opt = document.createElement('option');
+      opt.textContent = o;
+      sel.appendChild(opt);
+    }
+    sel.value = value || options[0];
+    sel.addEventListener('change', () => {
+      const v = sel.value === '(Ingen)' ? null : sel.value;
+      state.cols[key] = v;
+    });
+    wrap.appendChild(sel);
+    return wrap;
+  }
+
+  btnApplyCols.addEventListener('click', () => {
+    state.scale = parseInt(scaleSel.value, 10);
+    // Normalize dataset
+    const rows = state.parsed.rows;
+    const S = state.cols;
+    const dataset = [];
+    for (const r of rows) {
+      const rawScore = S.score ? r[S.score] : null;
+      const rawAgent = S.agent ? r[S.agent] : null;
+      const score = toNumber(rawScore);
+      const agent = (rawAgent == null ? '' : String(rawAgent)).trim();
+      if (!agent) continue; // require agent
+      const date = S.date ? toDateAny(r[S.date]) : null;
+      const comment = S.comment ? (r[S.comment] || '') : '';
+      dataset.push({ score, agent, date, comment });
+    }
+    state.dataset = dataset;
+    // Build agent list
+    buildMappingTable();
+    renderRules();
+    sectionRouting.style.display = '';
+    sectionReports.style.display = '';
+    updateAll();
+  });
+
+  // ---------- Mapping table ----------
+  function buildMappingTable() {
+    const agents = uniq(state.dataset.map(r => r.agent)).sort((a,b)=>a.localeCompare(b));
+    mapTableBody.innerHTML = '';
+    for (const a of agents) {
+      const tr = document.createElement('tr');
+      const tdA = document.createElement('td'); tdA.textContent = a;
+      const tdT = document.createElement('td');
+      const inp = document.createElement('input'); inp.type = 'text'; inp.value = state.mapping[a] || '';
+      inp.addEventListener('input', () => { state.mapping[a] = inp.value.trim(); updateAll(); });
+      tdT.appendChild(inp);
+      tr.appendChild(tdA); tr.appendChild(tdT);
+      mapTableBody.appendChild(tr);
+    }
+    updateUnmappedNote();
+    buildTeamFilters();
+  }
+
+  function updateUnmappedNote() {
+    const agents = uniq(state.dataset.map(r => r.agent));
+    const unmapped = agents.filter(a => !state.mapping[a] || state.mapping[a].trim() === '');
+    const total = agents.length;
+    unmappedNote.textContent = `${unmapped.length} av ${total} agenter mangler team.`;
+  }
+
+  btnSaveMapping.addEventListener('click', () => {
+    localStorage.setItem('csat_router_mapping', JSON.stringify(state.mapping));
+    alert('Mapping lagret lokalt (nettleserens lagring).');
+  });
+  btnDownloadMapping.addEventListener('click', () => {
+    const lines = ['agent,team'];
+    const agents = Object.keys(state.mapping).sort((a,b)=>a.localeCompare(b));
+    for (const a of agents) {
+      const t = (state.mapping[a] || '').replace(/"/g,'""');
+      const aa = a.replace(/"/g,'""');
+      lines.push(`"${aa}","${t}"`);
+    }
+    download('mapping.csv', lines.join('\n'));
+  });
+  btnClearMapping.addEventListener('click', () => {
+    if (!confirm('Tømme mapping?')) return;
+    state.mapping = {};
+    buildMappingTable();
+    updateAll();
+  });
+
+  // ---------- Rules ----------
+  btnAddRule.addEventListener('click', () => {
+    const p = rulePattern.value.trim();
+    const t = ruleTeam.value.trim();
+    if (!p || !t) return;
+    state.rules.push({ pattern: p, team: t });
+    rulePattern.value = ''; ruleTeam.value = '';
+    renderRules();
+  });
+  btnApplyRules.addEventListener('click', () => {
+    applyRules(ruleOverride.checked);
+    buildMappingTable();
+    updateAll();
+  });
+  btnSaveRules.addEventListener('click', () => {
+    localStorage.setItem('csat_router_rules', JSON.stringify(state.rules));
+    alert('Regler lagret lokalt.');
+  });
+  btnClearRules.addEventListener('click', () => {
+    if (!confirm('Tømme alle regler?')) return;
+    state.rules = [];
+    renderRules();
+  });
+
+  function renderRules() {
+    rulesList.innerHTML = '';
+    if (!state.rules.length) {
+      rulesList.innerHTML = '<span class="muted">Ingen regler ennå.</span>';
+      return;
+    }
+    state.rules.forEach((r, idx) => {
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.innerHTML = `<strong>${r.pattern}</strong> → <span class="muted">${r.team}</span> <button data-idx="${idx}" class="secondary" style="padding:4px 8px">Slett</button>`;
+      chip.querySelector('button').addEventListener('click', (e) => {
+        const i = parseInt(e.target.getAttribute('data-idx'), 10);
+        state.rules.splice(i, 1); renderRules();
+      });
+      rulesList.appendChild(chip);
+    });
+  }
+
+  function applyRules(override) {
+    const agents = uniq(state.dataset.map(r => r.agent));
+    for (const {pattern, team} of state.rules) {
+      if (!pattern || !team) continue;
+      const re = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'); // simple contains
+      for (const a of agents) {
+        if (re.test(a)) {
+          if (override || !(state.mapping[a] && state.mapping[a].trim())) {
+            state.mapping[a] = team;
+          }
+        }
+      }
+    }
+  }
+
+  // ---------- Reports ----------
+  function buildTeamFilters() {
+    const teams = uniq(Object.values(state.mapping).filter(Boolean)).sort((a,b)=>a.localeCompare(b));
+    teamFilters.innerHTML = '';
+    if (!teams.length) {
+      teamFilters.innerHTML = '<span class="muted">Ingen team definert ennå.</span>';
+      return;
+    }
+    state.teamFilter = clone(teams);
+    for (const t of teams) {
+      const id = 'flt-' + t.replace(/\s+/g,'-');
+      const label = document.createElement('label');
+      label.className = 'chip';
+      label.innerHTML = `<input type="checkbox" id="${id}" checked style="margin-right:6px">${t}`;
+      const cb = label.querySelector('input');
+      cb.addEventListener('change', () => {
+        if (cb.checked) state.teamFilter.push(t); else state.teamFilter = state.teamFilter.filter(x => x !== t);
+        updateAll();
+      });
+      teamFilters.appendChild(label);
+    }
+  }
+
+  minNInput.addEventListener('input', () => { state.minN = parseInt(minNInput.value || '0',10) || 0; updateAll(); });
+  scaleSel.addEventListener('change', () => { state.scale = parseInt(scaleSel.value,10); updateAll(); });
+  topNInput.addEventListener('input', () => updateAll());
+  btnReset.addEventListener('click', () => {
+    if (!confirm('Nullstille alt? Dette sletter lagret mapping og regler.')) return;
+    localStorage.removeItem('csat_router_mapping');
+    localStorage.removeItem('csat_router_rules');
+    location.reload();
+  });
+
+  function enrichDataset() {
+    const rows = state.dataset.map(r => ({
+      ...r,
+      team: (state.mapping[r.agent] || '').trim() || null
+    }));
+    // Filter: only scores within scale
+    const valid = rows.filter(r => Number.isFinite(r.score) && r.score >= 0 && r.score <= state.scale);
+    const invalid = rows.length - valid.length;
+    totalRows.textContent = String(rows.length);
+    validRows.textContent = String(valid.length);
+    invalidRows.textContent = String(invalid);
+    // Apply team filter (if any checked)
+    const filtered = (!state.teamFilter || !state.teamFilter.length)
+      ? valid
+      : valid.filter(r => r.team ? state.teamFilter.includes(r.team) : true);
+    return { rows, valid, filtered };
+  }
+
+  function top2Box(scores, scale) {
+    if (!scores.length) return NaN;
+    let top;
+    if (scale === 5) top = scores.filter(s => s >= 4).length;
+    else if (scale === 7) top = scores.filter(s => s >= 6).length;
+    else return NaN;
+    return (top / scores.length) * 100;
+  }
+
+  function summarize(rows, byKey, scale) {
+    const groups = {};
+    for (const r of rows) {
+      const k = (r[byKey] == null || r[byKey] === '') ? '— Ikke satt —' : r[byKey];
+      if (!groups[k]) groups[k] = [];
+      groups[k].push(r);
+    }
+    const out = Object.entries(groups).map(([k, arr]) => {
+      const scores = arr.map(x => x.score).filter(Number.isFinite);
+      const n = scores.length;
+      const avg = n ? (scores.reduce((a,b)=>a+b,0)/n) : NaN;
+      const t2b = top2Box(scores, scale);
+      return { key: k, n, avg, t2b };
+    });
+    // minN
+    const minN = state.minN || 0;
+    return out.filter(o => o.n >= minN).sort((a,b) => b.t2b - a.t2b || b.avg - a.avg || b.n - a.n);
+  }
+
+  function barCell(value, max) {
+    const pct = max > 0 ? (value / max) * 100 : 0;
+    return `<div class="bar-wrap"><div class="bar" style="width:${pct}%;"></div></div>`;
+  }
+
+  function updateAll() {
+    const { rows, valid, filtered } = enrichDataset();
+    // KPIs (on filtered valid rows)
+    const scores = filtered.map(r => r.score).filter(Number.isFinite);
+    const t2b = top2Box(scores, state.scale);
+    const avg = scores.length ? (scores.reduce((a,b)=>a+b,0)/scores.length) : NaN;
+    kpiT2B.textContent = fmtPct(t2b);
+    kpiAvg.textContent = fmtNum(avg, 2);
+    kpiN.textContent = String(scores.length);
+
+    // Team summary
+    const byTeam = summarize(filtered, 'team', state.scale);
+    const maxAvgTeam = Math.max(0, ...byTeam.map(x => x.avg || 0));
+    tblTeam.innerHTML = '';
+    for (const row of byTeam) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${row.key}</td><td>${row.n}</td><td>${fmtNum(row.avg,2)}</td><td>${fmtPct(row.t2b)}</td><td>${barCell(row.avg, maxAvgTeam)}</td>`;
+      tblTeam.appendChild(tr);
+    }
+
+    // Agent summary
+    const byAgent = summarize(filtered, 'agent', state.scale);
+    const maxAvgAgent = Math.max(0, ...byAgent.map(x => x.avg || 0));
+    const topN = Math.max(5, Math.min(200, parseInt(topNInput.value || '30', 10)));
+    tblAgent.innerHTML = '';
+    for (const row of byAgent.slice(0, topN)) {
+      // include team column by looking up mapping of agent
+      const team = state.mapping[row.key] || '—';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${row.key}</td><td>${team}</td><td>${row.n}</td><td>${fmtNum(row.avg,2)}</td><td>${fmtPct(row.t2b)}</td><td>${barCell(row.avg, maxAvgAgent)}</td>`;
+      tblAgent.appendChild(tr);
+    }
+  }
+
+  // ---------- Downloads of summaries/enriched ----------
+  btnDlTeam.addEventListener('click', () => {
+    const { filtered } = enrichDataset();
+    const byTeam = summarize(filtered, 'team', state.scale);
+    const lines = ['team,antall,snitt,top2_box_pct'];
+    for (const r of byTeam) {
+      lines.push(`"${r.key.replace(/"/g,'""')}",${r.n},${fmtNum(r.avg,2)},${Number.isFinite(r.t2b)?r.t2b.toFixed(1):''}`);
+    }
+    download('per_team.csv', lines.join('\n'));
+  });
+
+  btnDlAgent.addEventListener('click', () => {
+    const { filtered } = enrichDataset();
+    const byAgent = summarize(filtered, 'agent', state.scale);
+    const lines = ['agent,team,antall,snitt,top2_box_pct'];
+    for (const r of byAgent) {
+      const team = state.mapping[r.key] || '';
+      lines.push(`"${r.key.replace(/"/g,'""')}","${team.replace(/"/g,'""')}",${r.n},${fmtNum(r.avg,2)},${Number.isFinite(r.t2b)?r.t2b.toFixed(1):''}`);
+    }
+    download('per_agent.csv', lines.join('\n'));
+  });
+
+  btnDlEnriched.addEventListener('click', () => {
+    const rows = state.dataset.map(r => ({
+      score: r.score,
+      agent: r.agent,
+      team: (state.mapping[r.agent] || ''),
+      date: r.date ? new Date(r.date).toISOString().slice(0,10) : '',
+      comment: r.comment || ''
+    }));
+    const headers = ['score','agent','team','date','comment'];
+    const lines = [headers.join(',')];
+    for (const r of rows) {
+      lines.push(`${r.score},"${(r.agent||'').replace(/"/g,'""')}","${(r.team||'').replace(/"/g,'""')}",${r.date},"${(r.comment||'').replace(/"/g,'""')}"`);
+    }
+    download('dataset_enriched.csv', lines.join('\n'));
+  });
+
+  // Initial rules render
+  renderRules();
+})();
+</script>
+</body>
+</html>
